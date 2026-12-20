@@ -2,9 +2,11 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Clock, FileText, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ProfileCard } from "@/components/dashboard/ProfileCard";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -23,6 +25,7 @@ function DashboardSkeleton() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
       <div className="h-10 w-64 animate-pulse rounded-md bg-muted" />
+      <div className="h-64 animate-pulse rounded-xl border border-border bg-muted/40" />
       <div className="grid gap-5 md:grid-cols-3">
         <div className="h-36 animate-pulse rounded-xl border border-border bg-muted/40" />
         <div className="h-36 animate-pulse rounded-xl border border-border bg-muted/40" />
@@ -33,6 +36,8 @@ function DashboardSkeleton() {
 }
 
 async function DashboardContent() {
+  await connection();
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -75,8 +80,7 @@ async function DashboardContent() {
               Welcome, {fullName}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your session is authenticated with Supabase Auth. Core AI modules
-              will be connected step by step.
+              Manage your career profile and daily automation settings below.
             </p>
           </div>
           <Badge variant="outline" className="w-fit gap-1.5 px-3 py-1">
@@ -85,6 +89,8 @@ async function DashboardContent() {
           </Badge>
         </div>
 
+        <ProfileCard />
+
         <div className="grid gap-5 md:grid-cols-3">
           <Card>
             <CardHeader className="space-y-2">
@@ -92,15 +98,14 @@ async function DashboardContent() {
                 <FileText className="h-5 w-5 text-muted-foreground" />
                 <Badge variant="secondary">Upcoming Module</Badge>
               </div>
-              <CardTitle className="text-base">Resume &amp; Profile</CardTitle>
+              <CardTitle className="text-base">Resume &amp; Parsing</CardTitle>
               <CardDescription>
                 Upload PDF or DOCX resumes and review your extracted career
                 profile.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              FastAPI backend &amp; PostgreSQL profiles table coming in Modules 4
-              &amp; 5.
+              PyMuPDF &amp; python-docx parsing pipeline coming after deployment.
             </CardContent>
           </Card>
 
