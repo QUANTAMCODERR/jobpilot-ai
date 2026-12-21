@@ -13,11 +13,20 @@ class Settings(BaseSettings):
 
     SUPABASE_URL: str = ""
     SUPABASE_JWT_SECRET: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "resumes"
     SUPABASE_JWKS_CACHE_TTL_SECONDS: int = 3600
 
     DATABASE_URL: str = ""
     DB_POOL_MIN_SIZE: int = 1
     DB_POOL_MAX_SIZE: int = 5
+
+    MAX_RESUME_SIZE_BYTES: int = 5 * 1024 * 1024  # 5 MB
+
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

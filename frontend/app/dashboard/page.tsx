@@ -3,11 +3,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Clock, FileText, Search, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  FileText,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ProfileCard } from "@/components/dashboard/ProfileCard";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -56,13 +64,26 @@ async function DashboardContent() {
     <div className="min-h-screen bg-muted/20">
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <span>JobPilot AI</span>
-            <Badge variant="secondary">Dashboard</Badge>
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link href="/" className="flex items-center gap-2 font-semibold">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <span>JobPilot AI</span>
+            </Link>
+
+            <nav className="hidden items-center gap-4 text-sm sm:flex">
+              <Link href="/dashboard" className="font-medium text-foreground">
+                Dashboard
+              </Link>
+              <Link
+                href="/resume"
+                className="text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Resume
+              </Link>
+            </nav>
+          </div>
 
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">
@@ -80,7 +101,8 @@ async function DashboardContent() {
               Welcome, {fullName}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Manage your career profile and daily automation settings below.
+              Manage your career profile, resume parsing, and daily automation
+              settings below.
             </p>
           </div>
           <Badge variant="outline" className="w-fit gap-1.5 px-3 py-1">
@@ -92,11 +114,11 @@ async function DashboardContent() {
         <ProfileCard />
 
         <div className="grid gap-5 md:grid-cols-3">
-          <Card>
+          <Card className="flex flex-col justify-between">
             <CardHeader className="space-y-2">
               <div className="flex items-center justify-between">
-                <FileText className="h-5 w-5 text-muted-foreground" />
-                <Badge variant="secondary">Upcoming Module</Badge>
+                <FileText className="h-5 w-5 text-foreground" />
+                <Badge>Ready</Badge>
               </div>
               <CardTitle className="text-base">Resume &amp; Parsing</CardTitle>
               <CardDescription>
@@ -104,8 +126,14 @@ async function DashboardContent() {
                 profile.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              PyMuPDF &amp; python-docx parsing pipeline coming after deployment.
+            <CardContent>
+              <Link
+                href="/resume"
+                className={buttonVariants({ variant: "default", size: "sm" })}
+              >
+                Open Resume Manager
+                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
             </CardContent>
           </Card>
 
