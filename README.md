@@ -4,6 +4,10 @@
 
 JobPilot AI is an AI-powered job-hunting platform built to automate repetitive job search workflows while keeping the user in strict control of every application submission.
 
+- **Live Web App:** `https://jobpilot-ai-psi-ten.vercel.app`
+- **Live API Docs:** `https://jobpilot-ai-api-tpbo.onrender.com/docs`
+- **Architecture Docs:** [`docs/architecture/README.md`](docs/architecture/README.md) • [`docs/architecture/deployment.md`](docs/architecture/deployment.md)
+
 ---
 
 ## Project Vision
@@ -33,13 +37,13 @@ A user uploads their resume, and JobPilot AI:
 
 ## Technology Stack
 
-- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui
-- **Backend:** Python, FastAPI, asyncpg
+- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui (Vercel Hobby)
+- **Backend:** Python, FastAPI, asyncpg (Render Free Web Service)
 - **Database, Auth & Storage:** Supabase (PostgreSQL + pgvector, Supabase Auth, Private Storage)
-- **AI & Orchestration:** LangGraph, Gemini (primary LLM), Groq (backup LLM)
-- **Resume Parsing:** PyMuPDF, python-docx
-- **Background Jobs & Automation:** Redis, ARQ, Playwright
-- **DevOps & Infrastructure:** Docker, Docker Compose, Kubernetes (Kind/Minikube), GitHub Actions, Terraform, AWS fundamentals
+- **AI & Orchestration:** LangGraph, Gemini (primary LLM), Groq (backup LLM) *(planned)*
+- **Resume Parsing:** PyMuPDF, python-docx *(planned)*
+- **Background Jobs & Automation:** Redis, ARQ, Playwright *(planned)*
+- **DevOps & Infrastructure:** Docker, Docker Compose, Kubernetes (Kind/Minikube), GitHub Actions, Terraform, AWS fundamentals *(planned)*
 
 ---
 
@@ -47,10 +51,10 @@ A user uploads their resume, and JobPilot AI:
 
 ```text
 jobpilot-ai/
-├── frontend/            # Next.js TypeScript web application (planned in Module 2)
-├── backend/             # FastAPI modular monolith & LangGraph agents (planned in Module 4+)
+├── frontend/            # Next.js TypeScript web application
+├── backend/             # FastAPI modular monolith & tests
 ├── infrastructure/      # Docker, Kubernetes, Terraform, and AWS configs
-├── docs/                # Architecture, API, database, and agent workflow docs
+├── docs/                # Architecture, deployment, API, and database docs
 ├── scripts/             # Utility and automation scripts
 ├── .github/workflows/   # CI/CD pipelines
 ├── .env.example         # Environment variables template
