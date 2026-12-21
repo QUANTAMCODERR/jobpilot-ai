@@ -9,6 +9,7 @@ import {
   ExternalLink,
   MapPin,
   RefreshCw,
+  Sparkles,
   Target,
   TriangleAlert,
   X,
@@ -215,6 +216,13 @@ export function JobDetailView({ jobId }: { jobId: string }) {
               <X className="mr-1.5 h-3.5 w-3.5" />
               Dismiss
             </Button>
+            <Link
+              href={`/resume-studio?jobId=${job.job_id}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              Tailor in Resume Studio
+            </Link>
             <a
               href={job.application_url}
               target="_blank"
