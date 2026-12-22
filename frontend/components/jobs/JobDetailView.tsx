@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bookmark,
@@ -9,12 +10,14 @@ import {
   ExternalLink,
   MapPin,
   RefreshCw,
+  Send,
   Sparkles,
   Target,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { prepareApplication } from "@/services/applicationsService";
 import { fetchJobDetail, updateMatchStatus } from "@/services/jobsService";
 import type { EditableMatchStatus, JobDetail } from "@/types/jobs";
 import { Badge } from "@/components/ui/badge";
@@ -41,9 +44,11 @@ async function loadJobById(jobId: string): Promise<JobDetail> {
 }
 
 export function JobDetailView({ jobId }: { jobId: string }) {
+  const router = useRouter();
   const [job, setJob] = useState<JobDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -113,6 +118,30 @@ export function JobDetailView({ jobId }: { jobId: string }) {
     }
   }
 
+  async function handlePrepareApplication() {
+    if (!job) return;
+    setIsPreparing(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        setError("Session expired. Please sign in again.");
+        return;
+      }
+      await prepareApplication(session.access_token, job.job_id);
+      router.push("/approvals");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to prepare application."
+      );
+    } finally {
+      setIsPreparing(false);
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -122,14 +151,12 @@ export function JobDetailView({ jobId }: { jobId: string }) {
     );
   }
 
-  if (error || !job) {
+  if (error && !job) {
     return (
       <Card>
         <CardContent className="space-y-3 py-8 text-center">
           <TriangleAlert className="mx-auto h-6 w-6 text-destructive" />
-          <p className="text-sm font-medium text-destructive">
-            {error || "Job not found."}
-          </p>
+          <p className="text-sm font-medium text-destructive">{error}</p>
           <div className="flex justify-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void handleRetry()}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
@@ -143,6 +170,8 @@ export function JobDetailView({ jobId }: { jobId: string }) {
       </Card>
     );
   }
+
+  if (!job) return null;
 
   const scoreMetrics = [
     { label: "Skills (35%)", value: job.skills_score },
@@ -163,6 +192,16 @@ export function JobDetailView({ jobId }: { jobId: string }) {
           Back to Discovered Jobs
         </Link>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* Header Card */}
       <Card>
@@ -221,15 +260,23 @@ export function JobDetailView({ jobId }: { jobId: string }) {
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-              Tailor in Resume Studio
+              Tailor in Studio
             </Link>
+            <Button
+              size="sm"
+              disabled={isPreparing}
+              onClick={() => void handlePrepareApplication()}
+            >
+              <Send className="mr-1.5 h-3.5 w-3.5" />
+              {isPreparing ? "Preparing..." : "Prepare Application"}
+            </Button>
             <a
               href={job.application_url}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonVariants({ size: "sm" })}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              Open Original Listing
+              Original Listing
               <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
             </a>
           </div>

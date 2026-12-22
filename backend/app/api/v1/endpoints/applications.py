@@ -1,0 +1,157 @@
+from uuid import UUID
+import asyncpg
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.core.config import Settings, get_settings
+from app.core.security import AuthenticatedUser, get_current_user
+from app.database.pool import get_db_connection
+from app.repositories.application_repository import ApplicationRepository
+from app.repositories.job_repository import JobRepository
+from app.repositories.resume_repository import ResumeRepository
+from app.repositories.studio_repository import StudioRepository
+from app.schemas.applications import (
+    ApplicationEventItem,
+    ApplicationItem,
+    PrepareApplicationRequest,
+    SubmitApplicationRequest,
+    TrackerDashboardResponse,
+    TrackerUpdateRequest,
+)
+from app.services.playwright_prep_service import inspect_application_page
+
+router = APIRouter(prefix="/applications", tags=["Applications"])
+app_repo = ApplicationRepository()
+job_repo = JobRepository()
+resume_repo = ResumeRepository()
+studio_repo = StudioRepository()
+
+
+def _parse_uuid(value: str, label: str = "identifier") -> UUID:
+    try:
+        return UUID(value)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {label}.",
+        ) from exc
+
+
+@router.post(
+    "/prepare",
+    response_model=ApplicationItem,
+    status_code=status.HTTP_201_CREATED,
+)
+async def prepare_application(
+    payload: PrepareApplicationRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+    settings: Settings = Depends(get_settings),
+) -> ApplicationItem:
+    user_uuid = _parse_uuid(current_user.id, "user ID")
+    job_uuid = _parse_uuid(payload.job_id, "job ID")
+
+    job_detail = await job_repo.get_match_detail(conn, user_uuid, job_uuid)
+    if job_detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found for your account.",
+        )
+
+    career_profile = await resume_repo.get_career_profile(conn, user_uuid)
+    tailored_resume = await studio_repo.get_tailored_resume(conn, user_uuid, job_uuid)
+    cover_letter = await studio_repo.get_cover_letter(conn, user_uuid, job_uuid)
+
+    inspection = await inspect_application_page(
+        application_url=job_detail.application_url,
+        enabled=settings.ENABLE_PLAYWRIGHT_PREP,
+    )
+
+    prepared_payload = {
+        "candidate": {
+            "full_name": career_profile.full_name if career_profile else current_user.full_name,
+            "email": (career_profile.email if career_profile else None) or current_user.email,
+            "phone": career_profile.phone if career_profile else None,
+            "location": career_profile.location if career_profile else None,
+            "linkedin_url": career_profile.linkedin_url if career_profile else None,
+            "github_url": career_profile.github_url if career_profile else None,
+            "portfolio_url": career_profile.portfolio_url if career_profile else None,
+        },
+        "materials": {
+            "has_tailored_resume": tailored_resume is not None,
+            "tailored_resume_approved": tailored_resume.is_user_approved if tailored_resume else False,
+            "has_cover_letter": cover_letter is not None,
+            "cover_letter_approved": cover_letter.is_user_approved if cover_letter else False,
+            "cover_letter_excerpt": (
+                cover_letter.content[:280] if cover_letter else None
+            ),
+        },
+        **inspection,
+    }
+
+    return await app_repo.prepare_application(
+        conn=conn,
+        user_id=user_uuid,
+        job_id=job_uuid,
+        tailored_resume_id=UUID(tailored_resume.id) if tailored_resume else None,
+        cover_letter_id=UUID(cover_letter.id) if cover_letter else None,
+        application_url=job_detail.application_url,
+        prepared_payload=prepared_payload,
+        submission_notes=payload.submission_notes,
+    )
+
+
+@router.get("", response_model=TrackerDashboardResponse)
+async def list_applications(
+    status_filter: str | None = Query(default=None, alias="status"),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+) -> TrackerDashboardResponse:
+    user_uuid = _parse_uuid(current_user.id, "user ID")
+    return await app_repo.list_tracker(conn, user_uuid, status_filter=status_filter)
+
+
+@router.post("/{application_id}/submit", response_model=ApplicationItem)
+async def submit_application(
+    application_id: str,
+    payload: SubmitApplicationRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+) -> ApplicationItem:
+    user_uuid = _parse_uuid(current_user.id, "user ID")
+    app_uuid = _parse_uuid(application_id, "application ID")
+    return await app_repo.submit_approved_application(
+        conn=conn,
+        user_id=user_uuid,
+        application_id=app_uuid,
+        submission_outcome=payload.submission_outcome,
+        notes=payload.notes,
+    )
+
+
+@router.patch("/{application_id}", response_model=ApplicationItem)
+async def update_application_tracker(
+    application_id: str,
+    payload: TrackerUpdateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+) -> ApplicationItem:
+    user_uuid = _parse_uuid(current_user.id, "user ID")
+    app_uuid = _parse_uuid(application_id, "application ID")
+    return await app_repo.update_tracker_item(conn, user_uuid, app_uuid, payload)
+
+
+@router.get("/{application_id}/events", response_model=list[ApplicationEventItem])
+async def list_application_events(
+    application_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    conn: asyncpg.Connection = Depends(get_db_connection),
+) -> list[ApplicationEventItem]:
+    user_uuid = _parse_uuid(current_user.id, "user ID")
+    app_uuid = _parse_uuid(application_id, "application ID")
+    existing = await app_repo.get_by_id(conn, user_uuid, app_uuid)
+    if existing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Application not found.",
+        )
+    return await app_repo.list_events(conn, user_uuid, app_uuid)

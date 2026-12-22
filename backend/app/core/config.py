@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     DAILY_MAX_JOBS: int = 20
     MIN_MATCH_SCORE: float = 70.0
 
+    ENABLE_PLAYWRIGHT_PREP: bool = False
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",

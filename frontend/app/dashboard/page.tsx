@@ -70,8 +70,8 @@ async function DashboardContent() {
               Welcome, {fullName}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Manage your career profile, resume parsing, and daily job
-              discovery below.
+              Manage your career profile, resume parsing, job discovery, and
+              human-approved applications below.
             </p>
           </div>
           <Badge variant="outline" className="w-fit gap-1.5 px-3 py-1">
@@ -112,7 +112,9 @@ async function DashboardContent() {
                 <Search className="h-5 w-5 text-foreground" />
                 <Badge>Ready</Badge>
               </div>
-              <CardTitle className="text-base">Job Discovery &amp; Matching</CardTitle>
+              <CardTitle className="text-base">
+                Job Discovery &amp; Matching
+              </CardTitle>
               <CardDescription>
                 Targets Frontend, MERN, and React roles across India &amp; Remote
                 (70%+ match).
@@ -135,20 +137,33 @@ async function DashboardContent() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="flex flex-col justify-between">
             <CardHeader className="space-y-2">
               <div className="flex items-center justify-between">
-                <Clock className="h-5 w-5 text-muted-foreground" />
-                <Badge variant="secondary">Upcoming Module</Badge>
+                <Clock className="h-5 w-5 text-foreground" />
+                <Badge>Ready</Badge>
               </div>
-              <CardTitle className="text-base">Pending Approvals</CardTitle>
+              <CardTitle className="text-base">
+                Approvals &amp; Tracker
+              </CardTitle>
               <CardDescription>
-                Review tailored resumes, cover letters, and previews before
-                submission.
+                Review prepared applications, approve before submission, and
+                track outcomes.
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              No application is ever submitted without your explicit approval.
+            <CardContent className="flex flex-wrap gap-2">
+              <Link
+                href="/approvals"
+                className={buttonVariants({ variant: "default", size: "sm" })}
+              >
+                Pending Approvals
+              </Link>
+              <Link
+                href="/applications"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Tracker
+              </Link>
             </CardContent>
           </Card>
         </div>

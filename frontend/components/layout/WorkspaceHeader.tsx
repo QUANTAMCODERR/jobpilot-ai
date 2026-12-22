@@ -2,7 +2,14 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 
-type ActiveTab = "dashboard" | "resume" | "jobs" | "recommended" | "studio";
+type ActiveTab =
+  | "dashboard"
+  | "resume"
+  | "jobs"
+  | "recommended"
+  | "studio"
+  | "approvals"
+  | "applications";
 
 const navItems: { key: ActiveTab; label: string; href: string }[] = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard" },
@@ -10,6 +17,8 @@ const navItems: { key: ActiveTab; label: string; href: string }[] = [
   { key: "jobs", label: "Jobs", href: "/jobs" },
   { key: "recommended", label: "Recommended", href: "/recommended" },
   { key: "studio", label: "Resume Studio", href: "/resume-studio" },
+  { key: "approvals", label: "Approvals", href: "/approvals" },
+  { key: "applications", label: "Applications", href: "/applications" },
 ];
 
 export function WorkspaceHeader({
