@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jobpilot-worker
+  namespace: jobpilot-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jobpilot-worker
+  template:
+    metadata:
+      labels:
+        app: jobpilot-worker
+    spec:
+      containers:
+        - name: worker
+          image: jobpilot-backend:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "arq", "app.workers.worker.WorkerSettings"]
+          envFrom:
+            - configMapRef:
+                name: jobpilot-config
+            - secretRef:
+                name: jobpilot-secrets
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"

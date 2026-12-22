@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jobpilot-frontend
+  namespace: jobpilot-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jobpilot-frontend
+  template:
+    metadata:
+      labels:
+        app: jobpilot-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: jobpilot-frontend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: jobpilot-config
+            - secretRef:
+                name: jobpilot-secrets
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jobpilot-frontend
+  namespace: jobpilot-ai
+spec:
+  selector:
+    app: jobpilot-frontend
+  ports:
+    - port: 3000
+      targetPort: 3000

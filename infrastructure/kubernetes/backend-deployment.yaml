@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jobpilot-backend
+  namespace: jobpilot-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jobpilot-backend
+  template:
+    metadata:
+      labels:
+        app: jobpilot-backend
+    spec:
+      containers:
+        - name: backend
+          image: jobpilot-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: jobpilot-config
+            - secretRef:
+                name: jobpilot-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jobpilot-backend
+  namespace: jobpilot-ai
+spec:
+  selector:
+    app: jobpilot-backend
+  ports:
+    - port: 8000
+      targetPort: 8000

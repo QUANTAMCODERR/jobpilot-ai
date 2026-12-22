@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobpilot-config
+  namespace: jobpilot-ai
+data:
+  APP_ENV: "production"
+  APP_NAME: "JobPilot AI API"
+  API_V1_PREFIX: "/api/v1"
+  CORS_ORIGINS: "http://localhost:3000"
+  JOB_SEARCH_TIMEZONE: "Asia/Kolkata"
+  DAILY_MAX_JOBS: "20"
+  MIN_MATCH_SCORE: "70.0"
+  REDIS_URL: "redis://jobpilot-redis:6379/0"
+  NEXT_PUBLIC_API_URL: "http://localhost:8000"
