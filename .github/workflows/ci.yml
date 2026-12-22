@@ -52,6 +52,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Generate Next.js route types
+        run: npx next typegen
+
       - name: TypeScript typecheck
         run: npx tsc --noEmit
 
