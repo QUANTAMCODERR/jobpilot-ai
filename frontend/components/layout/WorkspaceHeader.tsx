@@ -9,7 +9,9 @@ type ActiveTab =
   | "recommended"
   | "studio"
   | "approvals"
-  | "applications";
+  | "applications"
+  | "agent-activity"
+  | "settings";
 
 const navItems: { key: ActiveTab; label: string; href: string }[] = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard" },
@@ -19,6 +21,8 @@ const navItems: { key: ActiveTab; label: string; href: string }[] = [
   { key: "studio", label: "Resume Studio", href: "/resume-studio" },
   { key: "approvals", label: "Approvals", href: "/approvals" },
   { key: "applications", label: "Applications", href: "/applications" },
+  { key: "agent-activity", label: "Agent Activity", href: "/agent-activity" },
+  { key: "settings", label: "Settings", href: "/settings" },
 ];
 
 export function WorkspaceHeader({
@@ -31,7 +35,7 @@ export function WorkspaceHeader({
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="flex flex-wrap items-center gap-5">
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Sparkles className="h-4 w-4" />
@@ -39,7 +43,7 @@ export function WorkspaceHeader({
             <span>JobPilot AI</span>
           </Link>
 
-          <nav className="flex flex-wrap items-center gap-4 text-sm">
+          <nav className="flex flex-wrap items-center gap-3.5 text-sm">
             {navItems.map((item) => (
               <Link
                 key={item.key}
@@ -58,7 +62,7 @@ export function WorkspaceHeader({
 
         <div className="flex items-center gap-3">
           {userEmail && (
-            <span className="hidden text-sm text-muted-foreground md:inline">
+            <span className="hidden text-sm text-muted-foreground xl:inline">
               {userEmail}
             </span>
           )}

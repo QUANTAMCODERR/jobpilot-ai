@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     ENABLE_PLAYWRIGHT_PREP: bool = False
 
+    REDIS_URL: str = ""
+    AUTOMATION_CRON_SECRET: str = ""
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",

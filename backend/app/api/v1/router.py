@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    agents,
     applications,
     approvals,
     auth,
+    automation,
+    dashboard,
     health,
     jobs,
     matches,
@@ -22,3 +25,6 @@ api_router.include_router(matches.router)
 api_router.include_router(studio.router)
 api_router.include_router(applications.router)
 api_router.include_router(approvals.router)
+api_router.include_router(agents.router)
+api_router.include_router(dashboard.router)
+api_router.include_router(automation.router)

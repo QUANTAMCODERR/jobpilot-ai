@@ -1,0 +1,24 @@
+name: Daily JobPilot Automation (9:00 AM IST)
+
+on:
+  schedule:
+    # 03:30 UTC == 09:00 AM Asia/Kolkata (IST). Note: GitHub scheduled triggers may experience slight delays.
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-daily-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Daily JobPilot Pipeline
+        env:
+          JOBPILOT_API_URL: ${{ secrets.JOBPILOT_API_URL }}
+          AUTOMATION_CRON_SECRET: ${{ secrets.AUTOMATION_CRON_SECRET }}
+        run: |
+          if [ -z "$JOBPILOT_API_URL" ] || [ -z "$AUTOMATION_CRON_SECRET" ]; then
+            echo "JOBPILOT_API_URL or AUTOMATION_CRON_SECRET secret is not set; skipping trigger."
+            exit 0
+          fi
+          curl -sS -f --max-time 60 -X POST "$JOBPILOT_API_URL/api/v1/automation/daily-run" \
+            -H "X-Automation-Secret: $AUTOMATION_CRON_SECRET" \
+            -H "Content-Type: application/json"
