@@ -67,12 +67,24 @@ def detect_and_validate_resume_file(
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
     text_parts: list[str] = []
+    links: list[str] = []
+    seen_links: set[str] = set()
+
     with pymupdf.open(stream=file_bytes, filetype="pdf") as doc:
         for page in doc:
             page_text = page.get_text("text")
             if page_text:
                 text_parts.append(page_text.strip())
-    return "\n\n".join(part for part in text_parts if part).strip()
+            for link in page.get_links():
+                uri = str(link.get("uri") or "").strip()
+                if uri and uri not in seen_links:
+                    seen_links.add(uri)
+                    links.append(uri)
+
+    combined = "\n\n".join(part for part in text_parts if part).strip()
+    if links:
+        combined = f"{combined}\n\n[Extracted Links]\n" + "\n".join(links)
+    return combined.strip()
 
 
 def extract_text_from_docx(file_bytes: bytes) -> str:
@@ -90,7 +102,19 @@ def extract_text_from_docx(file_bytes: bytes) -> str:
             if row_cells:
                 lines.append(" | ".join(row_cells))
 
-    return "\n".join(lines).strip()
+    links: list[str] = []
+    seen_links: set[str] = set()
+    for rel in doc.part.rels.values():
+        if "hyperlink" in rel.reltype and getattr(rel, "target_ref", None):
+            uri = str(rel.target_ref).strip()
+            if uri and uri not in seen_links:
+                seen_links.add(uri)
+                links.append(uri)
+
+    combined = "\n".join(lines).strip()
+    if links:
+        combined = f"{combined}\n\n[Extracted Links]\n" + "\n".join(links)
+    return combined.strip()
 
 
 def extract_resume_text(file_type: str, file_bytes: bytes) -> str:

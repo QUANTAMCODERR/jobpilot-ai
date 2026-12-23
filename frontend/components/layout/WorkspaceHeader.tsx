@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 type ActiveTab =
   | "dashboard"
@@ -60,12 +61,13 @@ export function WorkspaceHeader({
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {userEmail && (
             <span className="hidden text-sm text-muted-foreground xl:inline">
               {userEmail}
             </span>
           )}
+          <ThemeToggle />
           <LogoutButton />
         </div>
       </div>
