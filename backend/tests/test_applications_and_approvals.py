@@ -21,7 +21,7 @@ from app.schemas.applications import (
     TrackerDashboardResponse,
     TrackerUpdateRequest,
 )
-from app.schemas.jobs import JobDetailResponse
+from app.schemas.jobs import JobDetailResponse, JobMatchItem
 
 TEST_JWT_SECRET = "test-only-jwt-secret-minimum-32-bytes-long!"
 TEST_SUPABASE_URL = "https://example.supabase.co"
@@ -37,6 +37,24 @@ class FakeJobRepo:
         self, conn, user_id: UUID, job_id: UUID
     ) -> JobDetailResponse | None:
         return self.jobs.get((user_id, job_id))
+
+    async def list_matches(
+        self,
+        conn,
+        user_id: UUID,
+        recommended_only: bool = False,
+        status_filter: str | None = None,
+        search_query: str | None = None,
+        limit: int = 50,
+    ) -> list[JobMatchItem]:
+        items: list[JobMatchItem] = []
+        for (uid, _), detail in self.jobs.items():
+            if uid != user_id:
+                continue
+            if recommended_only and not detail.is_recommended:
+                continue
+            items.append(JobMatchItem(**detail.model_dump(exclude={"description"})))
+        return items[:limit]
 
 
 class FakeResumeRepo:
@@ -366,6 +384,7 @@ def test_applications_and_approvals_require_auth() -> None:
     assert client.get("/api/v1/applications").status_code == 401
     assert client.get("/api/v1/approvals").status_code == 401
     assert client.post("/api/v1/applications/prepare", json={"job_id": str(uuid4())}).status_code == 401
+    assert client.post("/api/v1/applications/prepare-batch").status_code == 401
 
 
 def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> None:
@@ -392,7 +411,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         token_b = make_token(USER_B_ID, "b@example.com")
         client = TestClient(app)
 
-        # 1. Prepare job 1
         prep1 = client.post(
             "/api/v1/applications/prepare",
             headers={"Authorization": f"Bearer {token_a}"},
@@ -402,7 +420,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         app1_id = prep1.json()["id"]
         assert prep1.json()["status"] == "pending_approval"
 
-        # 2. Backend blocks unapproved submit AND tracker bypass
         assert (
             client.post(
                 f"/api/v1/applications/{app1_id}/submit",
@@ -420,7 +437,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
             == 403
         )
 
-        # 3. User B cannot approve or access User A's application
         assert (
             client.post(
                 f"/api/v1/approvals/{app1_id}/decide",
@@ -437,7 +453,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
             == 404
         )
 
-        # 4. User A approves -> submits -> duplicate blocked (409)
         approve1 = client.post(
             f"/api/v1/approvals/{app1_id}/decide",
             headers={"Authorization": f"Bearer {token_a}"},
@@ -461,7 +476,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         )
         assert dup_prepare.status_code == 409
 
-        # 5. Update tracker to interview with follow-up date
         track1 = client.patch(
             f"/api/v1/applications/{app1_id}",
             headers={"Authorization": f"Bearer {token_a}"},
@@ -473,7 +487,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         assert track1.status_code == 200
         assert track1.json()["status"] == "interview"
 
-        # 6. Job 2 -> approve -> uncertain outcome marks 'unverified'
         prep2 = client.post(
             "/api/v1/applications/prepare",
             headers={"Authorization": f"Bearer {token_a}"},
@@ -493,7 +506,6 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         assert submit2.status_code == 200
         assert submit2.json()["status"] == "unverified"
 
-        # 7. Check Tracker stats
         tracker = client.get(
             "/api/v1/applications",
             headers={"Authorization": f"Bearer {token_a}"},
@@ -503,5 +515,62 @@ def test_full_approval_workflow_uncertain_status_and_ownership(monkeypatch) -> N
         assert stats["total"] == 2
         assert stats["interview"] == 1
         assert stats["unverified"] == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_batch_prepare_stages_pending_and_skips_duplicates(monkeypatch) -> None:
+    job1_id = uuid4()
+    job2_id = uuid4()
+    fake_job_repo = FakeJobRepo(
+        {
+            (UUID(USER_A_ID), job1_id): make_job(job1_id),
+            (UUID(USER_A_ID), job2_id): make_job(job2_id),
+        }
+    )
+    fake_app_repo = FakeApplicationRepo()
+
+    monkeypatch.setattr(apps_endpoint, "app_repo", fake_app_repo)
+    monkeypatch.setattr(apps_endpoint, "job_repo", fake_job_repo)
+    monkeypatch.setattr(apps_endpoint, "resume_repo", FakeResumeRepo())
+    monkeypatch.setattr(apps_endpoint, "studio_repo", FakeStudioRepo())
+    monkeypatch.setattr(approvals_endpoint, "app_repo", fake_app_repo)
+    app.dependency_overrides[get_settings] = get_test_settings
+    app.dependency_overrides[get_db_connection] = lambda: object()
+
+    try:
+        token_a = make_token(USER_A_ID, "a@example.com")
+        client = TestClient(app)
+
+        # Submit job 1 first so batch prepare skips it as a duplicate
+        p1 = client.post(
+            "/api/v1/applications/prepare",
+            headers={"Authorization": f"Bearer {token_a}"},
+            json={"job_id": str(job1_id)},
+        )
+        app1_id = p1.json()["id"]
+        client.post(
+            f"/api/v1/approvals/{app1_id}/decide",
+            headers={"Authorization": f"Bearer {token_a}"},
+            json={"decision": "approved"},
+        )
+        client.post(
+            f"/api/v1/applications/{app1_id}/submit",
+            headers={"Authorization": f"Bearer {token_a}"},
+            json={"submission_outcome": "submitted"},
+        )
+
+        batch_res = client.post(
+            "/api/v1/applications/prepare-batch",
+            headers={"Authorization": f"Bearer {token_a}"},
+            json={"max_prepare": 10},
+        )
+        assert batch_res.status_code == 200
+        body = batch_res.json()
+        assert body["prepared_count"] == 1
+        assert body["skipped_duplicates"] == 1
+        # Batch prepare NEVER auto-approves or auto-submits!
+        assert body["applications"][0]["status"] == "pending_approval"
+        assert body["applications"][0]["approval_status"] == "pending"
     finally:
         app.dependency_overrides.clear()

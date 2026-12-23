@@ -32,6 +32,7 @@ export interface PreparedPayload {
     has_cover_letter?: boolean;
     cover_letter_approved?: boolean;
     cover_letter_excerpt?: string | null;
+    cover_letter_text?: string | null;
   };
   prep_mode?: string;
   page_title?: string | null;
@@ -59,6 +60,13 @@ export interface ApplicationItem {
   follow_up_date: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface BatchPrepareResponse {
+  prepared_count: number;
+  skipped_duplicates: number;
+  failed_count: number;
+  applications: ApplicationItem[];
 }
 
 export interface ApplicationStats {

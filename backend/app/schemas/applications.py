@@ -30,6 +30,11 @@ class PrepareApplicationRequest(BaseModel):
     submission_notes: str | None = Field(default=None, max_length=1000)
 
 
+class BatchPrepareRequest(BaseModel):
+    job_ids: list[str] | None = None
+    max_prepare: int = Field(default=10, ge=1, le=20)
+
+
 class ApprovalDecisionRequest(BaseModel):
     decision: ApprovalDecision
     note: str | None = Field(default=None, max_length=500)
@@ -66,6 +71,13 @@ class ApplicationItem(BaseModel):
     follow_up_date: date | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class BatchPrepareResponse(BaseModel):
+    prepared_count: int
+    skipped_duplicates: int
+    failed_count: int
+    applications: list[ApplicationItem]
 
 
 class ApplicationEventItem(BaseModel):

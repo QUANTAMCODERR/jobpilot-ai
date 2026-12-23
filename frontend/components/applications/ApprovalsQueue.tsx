@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
   RefreshCw,
   Send,
@@ -18,6 +22,7 @@ import {
   fetchPendingApprovals,
   submitApprovedApplication,
 } from "@/services/applicationsService";
+import { downloadAtsPdf } from "@/services/studioService";
 import type { ApplicationItem } from "@/types/applications";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,6 +52,9 @@ async function loadApprovals(): Promise<ApplicationItem[]> {
 
 export function ApprovalsQueue() {
   const [items, setItems] = useState<ApplicationItem[]>([]);
+  const [viewMode, setViewMode] = useState<"guided" | "list">("guided");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +103,8 @@ export function ApprovalsQueue() {
 
   async function handleDecision(
     applicationId: string,
-    decision: "approved" | "rejected"
+    decision: "approved" | "rejected",
+    openUrlAfterApprove?: string
   ) {
     setBusyId(applicationId);
     setError(null);
@@ -110,9 +119,16 @@ export function ApprovalsQueue() {
         setItems((prev) =>
           prev.map((item) => (item.id === applicationId ? updated : item))
         );
-        setStatusMessage(
-          "Application explicitly approved! You can now open the apply page and confirm submission."
-        );
+        if (openUrlAfterApprove) {
+          window.open(openUrlAfterApprove, "_blank", "noopener,noreferrer");
+          setStatusMessage(
+            "Explicitly approved & opened apply page! Once submitted, click 'Mark Submitted & Next'."
+          );
+        } else {
+          setStatusMessage(
+            "Application explicitly approved! You can now open the apply page and confirm submission."
+          );
+        }
       }
     } catch (err) {
       setError(
@@ -148,6 +164,43 @@ export function ApprovalsQueue() {
     }
   }
 
+  async function handleCopyCoverLetter(item: ApplicationItem) {
+    const text =
+      item.prepared_payload.materials?.cover_letter_text ||
+      item.prepared_payload.materials?.cover_letter_excerpt;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId((curr) => (curr === item.id ? null : curr)), 2000);
+    } catch {
+      setError("Could not copy cover letter to clipboard.");
+    }
+  }
+
+  async function handleDownloadPdf(item: ApplicationItem) {
+    setBusyId(item.id);
+    setError(null);
+    try {
+      const token = await getAccessToken();
+      const blob = await downloadAtsPdf(token, item.job_id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `JobPilot_ATS_${item.company.replaceAll(" ", "_")}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to download tailored ATS PDF."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -156,6 +209,10 @@ export function ApprovalsQueue() {
       </div>
     );
   }
+
+  const safeIndex = Math.min(activeIndex, Math.max(0, items.length - 1));
+  const displayedItems =
+    viewMode === "guided" && items.length > 0 ? [items[safeIndex]] : items;
 
   return (
     <div className="space-y-6">
@@ -185,6 +242,55 @@ export function ApprovalsQueue() {
         </div>
       )}
 
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
+          <div className="flex items-center gap-2">
+            <Button
+              variant={viewMode === "guided" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setViewMode("guided")}
+            >
+              Guided 1-by-1 Queue ({items.length})
+            </Button>
+            <Button
+              variant={viewMode === "list" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+            >
+              All Cards View
+            </Button>
+          </div>
+
+          {viewMode === "guided" && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-medium text-muted-foreground">
+                Application {safeIndex + 1} of {items.length}
+              </span>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={safeIndex === 0}
+                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+              >
+                <ArrowLeft className="mr-1 h-3 w-3" />
+                Prev
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={safeIndex >= items.length - 1}
+                onClick={() =>
+                  setActiveIndex((i) => Math.min(items.length - 1, i + 1))
+                }
+              >
+                Next
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <Card>
           <CardContent className="space-y-3 py-12 text-center">
@@ -193,17 +299,17 @@ export function ApprovalsQueue() {
               No pending application approvals right now.
             </p>
             <p className="text-xs text-muted-foreground">
-              Prepare an application from any job detail page or Resume Studio to
-              review and approve it here.
+              Use &ldquo;Prepare All Recommended&rdquo; on Recommended Jobs or
+              prepare an application from any job detail page.
             </p>
-            <Link href="/jobs" className={buttonVariants({ size: "sm" })}>
-              Browse Jobs
+            <Link href="/recommended" className={buttonVariants({ size: "sm" })}>
+              Go to Recommended Jobs
             </Link>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-5">
-          {items.map((item) => {
+          {displayedItems.map((item) => {
             const candidate = item.prepared_payload.candidate;
             const materials = item.prepared_payload.materials;
             const fields = item.prepared_payload.detected_form_fields || [];
@@ -217,7 +323,9 @@ export function ApprovalsQueue() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={isApproved ? "default" : "secondary"}>
-                        {isApproved ? "Approved — Ready to Submit" : "Pending Your Approval"}
+                        {isApproved
+                          ? "Approved — Ready to Submit"
+                          : "Pending Your Approval"}
                       </Badge>
                       <Badge variant="outline" className="gap-1">
                         <ShieldCheck className="h-3 w-3" />
@@ -230,15 +338,42 @@ export function ApprovalsQueue() {
                     </CardDescription>
                   </div>
 
-                  <a
-                    href={item.application_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    Open Application Page
-                    <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {materials?.has_tailored_resume && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === item.id}
+                        onClick={() => void handleDownloadPdf(item)}
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        ATS PDF
+                      </Button>
+                    )}
+                    {(materials?.cover_letter_text ||
+                      materials?.cover_letter_excerpt) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleCopyCoverLetter(item)}
+                      >
+                        <Copy className="mr-1.5 h-3.5 w-3.5" />
+                        {copiedId === item.id ? "Copied!" : "Copy Cover Letter"}
+                      </Button>
+                    )}
+                    <a
+                      href={item.application_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "sm",
+                      })}
+                    >
+                      Open Apply Page
+                      <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  </div>
                 </CardHeader>
 
                 <CardContent className="space-y-4">
@@ -327,12 +462,27 @@ export function ApprovalsQueue() {
                           Reject
                         </Button>
                         <Button
+                          variant="outline"
                           size="sm"
                           disabled={busyId === item.id}
                           onClick={() => void handleDecision(item.id, "approved")}
                         >
                           <Check className="mr-1.5 h-4 w-4" />
-                          Approve Application
+                          Approve Only
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={busyId === item.id}
+                          onClick={() =>
+                            void handleDecision(
+                              item.id,
+                              "approved",
+                              item.application_url
+                            )
+                          }
+                        >
+                          <ExternalLink className="mr-1.5 h-4 w-4" />
+                          Approve &amp; Open Apply Page
                         </Button>
                       </div>
                     ) : (
@@ -344,7 +494,7 @@ export function ApprovalsQueue() {
                           onClick={() => void handleSubmit(item.id, "uncertain")}
                         >
                           <TriangleAlert className="mr-1.5 h-4 w-4" />
-                          Outcome Uncertain (Mark Unverified)
+                          Uncertain (Mark Unverified) &amp; Next
                         </Button>
                         <Button
                           size="sm"
@@ -352,7 +502,7 @@ export function ApprovalsQueue() {
                           onClick={() => void handleSubmit(item.id, "submitted")}
                         >
                           <Send className="mr-1.5 h-4 w-4" />
-                          Confirm &amp; Mark Submitted
+                          Confirm Submitted &amp; Next
                         </Button>
                       </div>
                     )}

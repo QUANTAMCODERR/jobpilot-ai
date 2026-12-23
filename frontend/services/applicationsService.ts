@@ -1,5 +1,6 @@
 import type {
   ApplicationItem,
+  BatchPrepareResponse,
   TrackerDashboardResponse,
   TrackerEditableStatus,
 } from "@/types/applications";
@@ -31,6 +32,32 @@ export async function prepareApplication(
   }
 
   return (await response.json()) as ApplicationItem;
+}
+
+export async function prepareBatchApplications(
+  accessToken: string,
+  maxPrepare = 10
+): Promise<BatchPrepareResponse> {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/v1/applications/prepare-batch`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ max_prepare: maxPrepare }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    throw new Error(
+      errorBody?.detail || "Failed to batch prepare applications."
+    );
+  }
+
+  return (await response.json()) as BatchPrepareResponse;
 }
 
 export async function fetchPendingApprovals(

@@ -6,16 +6,19 @@ import {
   ArrowRight,
   Bookmark,
   Building2,
+  Check,
   ExternalLink,
   MapPin,
   Plus,
   RefreshCw,
   Search,
+  Send,
   Sparkles,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { prepareBatchApplications } from "@/services/applicationsService";
 import {
   fetchDiscoveredJobs,
   fetchRecommendedMatches,
@@ -67,8 +70,10 @@ export function JobsExplorer({
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isDiscovering, setIsDiscovering] = useState(false);
+  const [isBatchPreparing, setIsBatchPreparing] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [lastRun, setLastRun] = useState<SearchRun | null>(null);
+  const [batchMessage, setBatchMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Manual import form state
@@ -123,12 +128,15 @@ export function JobsExplorer({
   async function handleDiscover() {
     setIsDiscovering(true);
     setError(null);
+    setBatchMessage(null);
     try {
       const token = await getAccessToken();
       const result = await runJobDiscovery(token);
       setLastRun(result.search_run);
       const refreshed = recommendedOnly
-        ? result.matches.filter((m) => m.is_recommended && m.status !== "dismissed")
+        ? result.matches.filter(
+            (m) => m.is_recommended && m.status !== "dismissed"
+          )
         : result.matches;
       setJobs(refreshed);
     } catch (err) {
@@ -137,6 +145,30 @@ export function JobsExplorer({
       );
     } finally {
       setIsDiscovering(false);
+    }
+  }
+
+  async function handleBatchPrepare() {
+    setIsBatchPreparing(true);
+    setError(null);
+    setBatchMessage(null);
+    try {
+      const token = await getAccessToken();
+      const res = await prepareBatchApplications(token, 10);
+      setBatchMessage(
+        `Prepared ${res.prepared_count} recommended applications into Pending Approvals` +
+          (res.skipped_duplicates > 0
+            ? ` (skipped ${res.skipped_duplicates} already-submitted duplicates).`
+            : ".")
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to batch prepare applications."
+      );
+    } finally {
+      setIsBatchPreparing(false);
     }
   }
 
@@ -199,6 +231,8 @@ export function JobsExplorer({
       )
     : jobs;
 
+  const hasRecommended = jobs.some((j) => j.is_recommended);
+
   return (
     <div className="space-y-6">
       {error && (
@@ -218,6 +252,25 @@ export function JobsExplorer({
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             Retry
           </Button>
+        </div>
+      )}
+
+      {batchMessage && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted p-4 text-sm text-foreground"
+        >
+          <div className="flex items-center gap-2">
+            <Check className="h-4 w-4 shrink-0" />
+            <span>{batchMessage}</span>
+          </div>
+          <Link
+            href="/approvals"
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            Open Guided Apply Queue
+            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
 
@@ -243,6 +296,19 @@ export function JobsExplorer({
               <Plus className="mr-1.5 h-4 w-4" />
               Import Job URL / JD
             </Button>
+            {(recommendedOnly || hasRecommended) && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isBatchPreparing || !hasRecommended}
+                onClick={() => void handleBatchPrepare()}
+              >
+                <Send className="mr-1.5 h-4 w-4" />
+                {isBatchPreparing
+                  ? "Preparing All..."
+                  : "Prepare All Recommended"}
+              </Button>
+            )}
             <Button
               size="sm"
               disabled={isDiscovering}
