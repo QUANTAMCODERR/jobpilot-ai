@@ -4,6 +4,7 @@ import { HeroSection } from "@/components/landing/HeroSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { AgentsSection } from "@/components/landing/AgentsSection";
 import { SafetySection } from "@/components/landing/SafetySection";
+import { CreatorSection } from "@/components/landing/CreatorSection";
 
 export default function HomePage() {
   return (
@@ -14,6 +15,7 @@ export default function HomePage() {
         <FeaturesSection />
         <AgentsSection />
         <SafetySection />
+        <CreatorSection />
       </main>
       <Footer />
     </div>

@@ -14,8 +14,16 @@ export function Footer() {
               <span>JobPilot AI</span>
             </Link>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Your personal autonomous job hunting assistant. Designed for
-              intelligent matching and human-approved applications.
+              Your personal autonomous job hunting assistant. Built by{" "}
+              <a
+                href="https://tushargujjanwar.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                Tushar Gujjanwar
+              </a>
+              .
             </p>
           </div>
 
@@ -32,6 +40,17 @@ export function Footer() {
             <Link href="#safety" className="hover:text-foreground">
               Safety
             </Link>
+            <Link href="#creator" className="hover:text-foreground">
+              Developer
+            </Link>
+            <a
+              href="https://tushargujjanwar.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground"
+            >
+              Portfolio
+            </a>
           </div>
         </div>
 
@@ -40,7 +59,7 @@ export function Footer() {
             <ShieldCheck className="h-4 w-4 text-foreground" />
             Strict user approval before submission • Zero fabricated experience
           </p>
-          <p>© 2026 JobPilot AI. Built as an open portfolio project.</p>
+          <p>© 2026 JobPilot AI • Tushar Gujjanwar</p>
         </div>
       </div>
     </footer>

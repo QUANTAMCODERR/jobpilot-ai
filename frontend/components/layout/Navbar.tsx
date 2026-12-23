@@ -12,6 +12,7 @@ const navLinks = [
   { label: "How It Works", href: "#how-it-works" },
   { label: "AI Agents", href: "#agents" },
   { label: "Safety", href: "#safety" },
+  { label: "Developer", href: "#creator" },
 ];
 
 export function Navbar() {
