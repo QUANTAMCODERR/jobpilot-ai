@@ -53,6 +53,8 @@ SKILL_ALIASES: dict[str, str] = {
     "js": "JavaScript",
 }
 
+CANONICAL_TECH_SET: set[str] = {s.lower() for s in SKILL_DICTIONARY}
+
 INDIA_LOCATION_KEYWORDS = (
     "india",
     "bengaluru",
@@ -110,6 +112,62 @@ def strip_html_to_text(raw_html: str) -> str:
     return cleaned.strip()
 
 
+def strip_negative_jd_sections(text: str) -> str:
+    """Remove 'NOT YOUR TECH STACK?' or similar non-matching lists before extracting skills."""
+    markers = (
+        "not your tech stack",
+        "other roles we hire for",
+        "we do not use",
+    )
+    lowered = text.lower()
+    cutoff = len(text)
+    for marker in markers:
+        idx = lowered.find(marker)
+        if idx != -1 and idx < cutoff:
+            cutoff = idx
+    return text[:cutoff].strip()
+
+
+def filter_known_tech_tags(tags: list[str]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+    for tag in tags:
+        cleaned = tag.strip()
+        if not cleaned:
+            continue
+        lower = cleaned.lower()
+        canonical = SKILL_ALIASES.get(lower)
+        if canonical:
+            if canonical.lower() not in seen:
+                seen.add(canonical.lower())
+                result.append(canonical)
+        elif lower in CANONICAL_TECH_SET and lower not in seen:
+            seen.add(lower)
+            result.append(cleaned)
+    return result
+
+
+def clean_location_label(location: str | None, is_remote: bool) -> str | None:
+    if not location:
+        return "Remote (Worldwide)" if is_remote else None
+    cleaned = re.sub(r"\s+", " ", location).strip()
+    lower = cleaned.lower()
+    if len(cleaned) > 55:
+        if "india" in lower:
+            return "Remote (India Eligible)"
+        if "apac" in lower or "worldwide" in lower or "anywhere" in lower or "global" in lower:
+            return "Remote (APAC / Global)"
+        return f"{cleaned[:52].rstrip(', ')}..."
+    return cleaned
+
+
+def is_india_location(location: str | None) -> bool:
+    if not location:
+        return False
+    loc_lower = location.lower()
+    return any(kw in loc_lower for kw in INDIA_LOCATION_KEYWORDS)
+
+
 def is_valid_http_url(url: str) -> bool:
     if not url:
         return False
@@ -130,7 +188,8 @@ def extract_jd_skills_and_experience(
     title: str,
     description: str,
 ) -> tuple[list[str], float | None, float | None]:
-    combined = f"{title}\n{description}"
+    positive_desc = strip_negative_jd_sections(description)
+    combined = f"{title}\n{positive_desc}"
     lowered = combined.lower()
 
     found_skills: list[str] = []
@@ -211,7 +270,8 @@ def is_eligible_for_roles_and_locations(
     target_locations: list[str],
 ) -> bool:
     combined_title = title.lower()
-    combined_text = f"{title} {description}".lower()
+    positive_desc = strip_negative_jd_sections(description)
+    combined_text = f"{title} {positive_desc}".lower()
     loc_lower = (location or "").strip().lower()
 
     has_global_or_india = any(
@@ -235,6 +295,7 @@ def is_eligible_for_roles_and_locations(
         "london",
         "paris",
         "amsterdam",
+        "latam",
     )
     if (
         loc_lower
@@ -243,7 +304,6 @@ def is_eligible_for_roles_and_locations(
     ):
         return False
 
-    # Require title to indicate engineering / frontend / react / fullstack / web role
     title_role_tokens = {
         "frontend",
         "front-end",
@@ -257,7 +317,10 @@ def is_eligible_for_roles_and_locations(
         "fullstack",
         "javascript",
         "typescript",
+        "node.js",
+        "nodejs",
         "ui developer",
+        "ui engineer",
         "web developer",
         "software developer",
         "software engineer",
@@ -270,7 +333,6 @@ def is_eligible_for_roles_and_locations(
     if not any(token in combined_title for token in title_role_tokens):
         return False
 
-    # Ensure frontend/MERN/React relevance in title or description
     stack_tokens = (
         "frontend",
         "front-end",

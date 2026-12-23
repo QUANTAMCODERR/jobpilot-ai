@@ -9,10 +9,14 @@ from app.database.pool import get_db_connection
 from app.integrations.job_sources.adzuna import AdzunaIndiaJobAdapter
 from app.integrations.job_sources.arbeitnow import ArbeitnowJobAdapter
 from app.integrations.job_sources.base import NormalizedJobRecord, SourceFetchResult
+from app.integrations.job_sources.google_search import GoogleJobsSearchAdapter
+from app.integrations.job_sources.jobicy import JobicyJobAdapter
 from app.integrations.job_sources.normalizer import (
     build_dedupe_key,
     extract_jd_skills_and_experience,
+    is_india_location,
 )
+from app.integrations.job_sources.remoteok import RemoteOKJobAdapter
 from app.integrations.job_sources.remotive import RemotiveJobAdapter
 from app.repositories.job_repository import JobRepository
 from app.repositories.profile_repository import ProfileRepository
@@ -45,10 +49,27 @@ def _parse_uuid(value: str, label: str = "identifier") -> UUID:
 
 def get_active_adapters() -> list:
     return [
-        RemotiveJobAdapter(),
-        ArbeitnowJobAdapter(),
+        GoogleJobsSearchAdapter(),
         AdzunaIndiaJobAdapter(),
+        JobicyJobAdapter(),
+        RemotiveJobAdapter(),
+        RemoteOKJobAdapter(),
+        ArbeitnowJobAdapter(),
     ]
+
+
+def _location_priority_key(
+    job: NormalizedJobRecord,
+    preferred_city: str | None,
+) -> tuple[int, int]:
+    loc_lower = (job.location or "").lower()
+    city_hit = (
+        0
+        if preferred_city and preferred_city.lower() in loc_lower
+        else 1
+    )
+    india_hit = 0 if is_india_location(job.location) else 1
+    return (city_hit, india_hit)
 
 
 @router.post("/discover", response_model=DiscoveryRunResponse)
@@ -71,6 +92,11 @@ async def run_job_discovery(
     )
     target_locations = req.locations or (
         user_profile.target_locations if user_profile else ["India", "Remote"]
+    )
+    preferred_city = (
+        user_profile.location.split(",")[0].strip()
+        if user_profile and user_profile.location
+        else None
     )
     max_jobs = min(req.max_jobs, settings.DAILY_MAX_JOBS)
 
@@ -128,7 +154,11 @@ async def run_job_discovery(
             if job.dedupe_key not in unique_jobs_map:
                 unique_jobs_map[job.dedupe_key] = job
 
-    eligible_jobs = list(unique_jobs_map.values())[:max_jobs]
+    prioritized = sorted(
+        unique_jobs_map.values(),
+        key=lambda j: _location_priority_key(j, preferred_city),
+    )
+    eligible_jobs = prioritized[:max_jobs]
     recommended_count = 0
 
     for job in eligible_jobs:

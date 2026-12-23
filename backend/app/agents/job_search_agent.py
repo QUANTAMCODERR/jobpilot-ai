@@ -5,14 +5,21 @@ from app.agents.base import AgentRuntime, PipelineState
 from app.integrations.job_sources.adzuna import AdzunaIndiaJobAdapter
 from app.integrations.job_sources.arbeitnow import ArbeitnowJobAdapter
 from app.integrations.job_sources.base import NormalizedJobRecord, SourceFetchResult
+from app.integrations.job_sources.google_search import GoogleJobsSearchAdapter
+from app.integrations.job_sources.jobicy import JobicyJobAdapter
+from app.integrations.job_sources.normalizer import is_india_location
+from app.integrations.job_sources.remoteok import RemoteOKJobAdapter
 from app.integrations.job_sources.remotive import RemotiveJobAdapter
 
 
 def get_pipeline_adapters() -> list:
     return [
-        RemotiveJobAdapter(),
-        ArbeitnowJobAdapter(),
+        GoogleJobsSearchAdapter(),
         AdzunaIndiaJobAdapter(),
+        JobicyJobAdapter(),
+        RemotiveJobAdapter(),
+        RemoteOKJobAdapter(),
+        ArbeitnowJobAdapter(),
     ]
 
 
@@ -77,7 +84,11 @@ async def run_job_search_agent(
             if job.dedupe_key not in unique_jobs_map:
                 unique_jobs_map[job.dedupe_key] = job
 
-    eligible_jobs = list(unique_jobs_map.values())[:max_jobs]
+    prioritized = sorted(
+        unique_jobs_map.values(),
+        key=lambda j: (0 if is_india_location(j.location) else 1),
+    )
+    eligible_jobs = prioritized[:max_jobs]
     serialized_jobs = [job.model_dump(mode="json") for job in eligible_jobs]
 
     await runtime.agent_repo.log_step(

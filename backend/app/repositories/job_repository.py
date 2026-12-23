@@ -160,6 +160,7 @@ class JobRepository:
             )
             ON CONFLICT (dedupe_key) DO UPDATE SET
                 description = EXCLUDED.description,
+                location = EXCLUDED.location,
                 required_skills = EXCLUDED.required_skills,
                 min_experience = COALESCE(EXCLUDED.min_experience, public.jobs.min_experience),
                 max_experience = COALESCE(EXCLUDED.max_experience, public.jobs.max_experience),

@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     ADZUNA_APP_ID: str = ""
     ADZUNA_APP_KEY: str = ""
+    SERPER_API_KEY: str = ""
     JOB_SEARCH_TIMEZONE: str = "Asia/Kolkata"
     DAILY_MAX_JOBS: int = 20
     MIN_MATCH_SCORE: float = 70.0
